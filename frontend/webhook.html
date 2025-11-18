@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Webhook Tester – Media Jobs</title>
+    <style>
+      :root {
+        --bg: #fffbeb;
+        --card-bg: #facc15;
+        --accent: #111827;
+        --accent-2: #f97316;
+        --error: #ef4444;
+        --success: #22c55e;
+        --border-radius: 12px;
+        --shadow-offset: 6px;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          sans-serif;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--bg);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem;
+      }
+
+      main {
+        width: 100%;
+        max-width: 720px;
+        background: var(--card-bg);
+        border: 3px solid var(--accent);
+        border-radius: var(--border-radius);
+        box-shadow: var(--shadow-offset) var(--shadow-offset) 0 #000;
+        padding: 1.75rem 1.5rem 2rem;
+      }
+
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1.5rem;
+      }
+
+      h1 {
+        font-size: 1.6rem;
+        margin: 0;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+
+      .badge {
+        padding: 0.3rem 0.6rem;
+        border-radius: 999px;
+        border: 2px solid var(--accent);
+        background: #fef9c3;
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+      }
+
+      a {
+        color: var(--accent);
+        font-weight: 600;
+        text-decoration: none;
+        border-bottom: 2px solid var(--accent);
+      }
+
+      a:hover {
+        background: #fef3c7;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: 1.1fr 0.9fr;
+        gap: 1.25rem;
+      }
+
+      label {
+        display: block;
+        font-weight: 700;
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        margin-bottom: 0.25rem;
+      }
+
+      input,
+      textarea {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 0.6rem 0.7rem;
+        border-radius: 0;
+        border: 2px solid var(--accent);
+        background: #fefce8;
+        font-size: 0.9rem;
+      }
+
+      textarea {
+        min-height: 160px;
+        font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo,
+          Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      }
+
+      button {
+        margin-top: 0.75rem;
+        padding: 0.7rem 1.2rem;
+        border-radius: 0;
+        border: 2px solid var(--accent);
+        background: var(--accent-2);
+        color: #111827;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        cursor: pointer;
+        box-shadow: 4px 4px 0 #000;
+      }
+
+      button:disabled {
+        opacity: 0.7;
+        cursor: not-allowed;
+      }
+
+      .result-card {
+        border: 2px solid var(--accent);
+        background: #fefce8;
+        padding: 0.8rem;
+      }
+
+      .result-card pre {
+        margin: 0.5rem 0 0;
+        padding: 0.6rem;
+        background: #fef9c3;
+        border: 2px solid var(--accent);
+        overflow-x: auto;
+      }
+
+      .error {
+        color: var(--error);
+        font-weight: 700;
+        margin-top: 0.5rem;
+      }
+
+      .success {
+        color: var(--success);
+        font-weight: 700;
+        margin-top: 0.5rem;
+      }
+
+      .meta {
+        font-size: 0.8rem;
+        margin-top: 0.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <h1>Webhook Tester</h1>
+          <p class="meta">
+            Manually call <code>/jobs/webhook</code> with a provider token and
+            payload.
+          </p>
+        </div>
+        <div>
+          <span class="badge">Provider tools</span>
+          <div class="meta">
+            <a href="/">← Back to Jobs UI</a>
+          </div>
+        </div>
+      </header>
+
+      <section class="grid">
+        <form id="webhook-form">
+          <div>
+            <label for="provider-token">Provider Token (x-provider-token)</label>
+            <input
+              id="provider-token"
+              type="text"
+              placeholder="Enter your provider token"
+              required
+            />
+          </div>
+
+          <div style="margin-top: 0.75rem">
+            <label for="job-id">Job ID</label>
+            <input
+              id="job-id"
+              type="number"
+              min="1"
+              placeholder="Target job id"
+              required
+            />
+          </div>
+
+          <div style="margin-top: 0.75rem">
+            <label for="payload">Webhook Payload (JSON)</label>
+            <textarea id="payload">
+{
+  "status": "completed",
+  "result": {
+    "message": "Manually completed via webhook"
+  }
+}</textarea
+            >
+          </div>
+
+          <button type="submit" id="send-btn">Send Webhook</button>
+          <p id="form-error" class="error" hidden></p>
+        </form>
+
+        <section class="result-card">
+          <strong>Response</strong>
+          <p id="response-meta" class="meta">No request sent yet.</p>
+          <p id="response-status" class="success" hidden></p>
+          <p id="response-error" class="error" hidden></p>
+          <pre id="response-body">{}</pre>
+        </section>
+      </section>
+    </main>
+
+    <script>
+      const API_BASE_URL = window.API_BASE_URL || "";
+
+      const form = document.getElementById("webhook-form");
+      const providerTokenInput = document.getElementById("provider-token");
+      const jobIdInput = document.getElementById("job-id");
+      const payloadInput = document.getElementById("payload");
+      const sendBtn = document.getElementById("send-btn");
+      const formError = document.getElementById("form-error");
+
+      const responseMeta = document.getElementById("response-meta");
+      const responseStatus = document.getElementById("response-status");
+      const responseError = document.getElementById("response-error");
+      const responseBody = document.getElementById("response-body");
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        formError.hidden = true;
+        responseStatus.hidden = true;
+        responseError.hidden = true;
+
+        const token = providerTokenInput.value.trim();
+        const jobId = jobIdInput.value.trim();
+
+        if (!token) {
+          formError.textContent = "Provider token is required.";
+          formError.hidden = false;
+          return;
+        }
+        if (!jobId) {
+          formError.textContent = "Job ID is required.";
+          formError.hidden = false;
+          return;
+        }
+
+        let parsedPayload;
+        try {
+          parsedPayload = JSON.parse(payloadInput.value);
+        } catch {
+          formError.textContent = "Payload must be valid JSON.";
+          formError.hidden = false;
+          return;
+        }
+
+        parsedPayload.job_id = Number(jobId);
+
+        try {
+          sendBtn.disabled = true;
+          responseMeta.textContent = "Sending webhook…";
+
+          const res = await fetch(`${API_BASE_URL}/jobs/webhook`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-provider-token": token,
+            },
+            body: JSON.stringify(parsedPayload),
+          });
+
+          const body = await res.json().catch(() => ({}));
+          responseBody.textContent = JSON.stringify(body, null, 2);
+          responseMeta.textContent = `HTTP ${res.status}`;
+
+          if (res.ok) {
+            responseStatus.textContent = "Webhook accepted ✅";
+            responseStatus.hidden = false;
+          } else if (res.status === 401) {
+            responseError.textContent = "Invalid provider token (401).";
+            responseError.hidden = true;
+            responseError.hidden = false;
+          } else if (res.status === 404) {
+            responseError.textContent = "Job not found (404).";
+            responseError.hidden = false;
+          } else if (res.status === 409) {
+            responseError.textContent =
+              body.detail || "Invalid state transition (409).";
+            responseError.hidden = false;
+          } else {
+            responseError.textContent =
+              body.detail || "Webhook failed. See response body.";
+            responseError.hidden = false;
+          }
+        } catch (err) {
+          responseMeta.textContent = "Network error while calling webhook.";
+          responseError.textContent =
+            err instanceof Error ? err.message : "Unknown error";
+          responseError.hidden = false;
+        } finally {
+          sendBtn.disabled = false;
+        }
+      });
+    </script>
+  </body>
+  </html>
+
+

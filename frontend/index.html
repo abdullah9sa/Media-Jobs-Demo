@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Media Jobs Demo</title>
+    <style>
+      :root {
+        --bg: #e0f2fe;
+        --card-bg: #38bdf8;
+        --accent: #0f172a;
+        --accent-2: #fde047;
+        --error: #ef4444;
+        --success: #22c55e;
+        --border-radius: 12px;
+        --shadow-offset: 6px;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          sans-serif;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--bg);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem;
+      }
+
+      main {
+        max-width: 720px;
+        width: 100%;
+        background: var(--card-bg);
+        border-radius: var(--border-radius);
+        border: 3px solid var(--accent);
+        box-shadow: var(--shadow-offset) var(--shadow-offset) 0 #000;
+        padding: 1.75rem 1.5rem 2rem;
+      }
+
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 1.6rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+
+      .badge {
+        padding: 0.3rem 0.6rem;
+        border-radius: 999px;
+        border: 2px solid var(--accent);
+        background: #e0f2fe;
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+      }
+
+      a {
+        color: var(--accent);
+        font-weight: 600;
+        text-decoration: none;
+        border-bottom: 2px solid var(--accent);
+      }
+
+      a:hover {
+        background: #bae6fd;
+      }
+
+      label {
+        display: block;
+        font-weight: 700;
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        margin-bottom: 0.25rem;
+      }
+
+      textarea,
+      input {
+        width: 100%;
+        padding: 0.6rem 0.7rem;
+        border: 2px solid var(--accent);
+        border-radius: 0;
+        background: #e0f2fe;
+        font-size: 0.9rem;
+        box-sizing: border-box;
+      }
+
+      textarea {
+        min-height: 120px;
+        font-family: "JetBrains Mono", "Fira Code", monospace;
+      }
+
+      button {
+        margin-top: 1rem;
+        background: var(--accent-2);
+        color: #111827;
+        border: 2px solid var(--accent);
+        border-radius: 0;
+        padding: 0.75rem 1.5rem;
+        font-size: 0.85rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        cursor: pointer;
+        box-shadow: 4px 4px 0 #000;
+      }
+
+      button:disabled {
+        opacity: 0.7;
+        cursor: not-allowed;
+      }
+
+      .status-card {
+        margin-top: 2rem;
+        background: #e0f2fe;
+        border-radius: 0;
+        border: 2px solid var(--accent);
+        padding: 1rem;
+      }
+
+      .status-card pre {
+        background: #bae6fd;
+        padding: 0.75rem;
+        border-radius: 0;
+        border: 2px solid var(--accent);
+        overflow-x: auto;
+      }
+
+      .error {
+        color: var(--error);
+        font-weight: 700;
+      }
+
+      .success {
+        color: var(--success);
+        font-weight: 700;
+      }
+
+      .meta {
+        font-size: 0.8rem;
+        margin-top: 0.25rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <h1>Media Jobs Demo</h1>
+          <p class="meta">
+            Create jobs, then jump to the webhook lab to poke the provider side.
+          </p>
+        </div>
+        <div>
+          <span class="badge">Client UI</span>
+          <div class="meta">
+            <a href="/webhook-tester">Open webhook tester →</a>
+          </div>
+        </div>
+      </header>
+
+      <p id="health-indicator" class="meta">Checking backend health…</p>
+      <form id="job-form">
+        <label for="api-key">API Key</label>
+        <input
+          type="text"
+          id="api-key"
+          placeholder="Enter your x-api-key"
+          required
+        />
+
+        <label for="job-inputs">Job Input Params (JSON)</label>
+        <textarea id="job-inputs">
+{
+  "media_url": "https://example.com/demo.mp4",
+  "operation": "transcode"
+}</textarea
+        >
+
+        <button type="submit" id="submit-btn">Create Job</button>
+      </form>
+
+      <section class="status-card" id="status-section" hidden>
+        <h2>Job Status</h2>
+        <p><strong>ID:</strong> <span id="job-id">–</span></p>
+        <p>
+          <strong>Status:</strong> <span id="job-status">–</span>
+          <span id="status-indicator"></span>
+        </p>
+        <p class="success" id="job-success" hidden></p>
+        <p class="error" id="job-error" hidden></p>
+        <div>
+          <strong>Result / Details</strong>
+          <pre id="job-details">{}</pre>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const API_BASE_URL = window.API_BASE_URL || "";
+
+      const form = document.getElementById("job-form");
+      const apiKeyInput = document.getElementById("api-key");
+      const inputsField = document.getElementById("job-inputs");
+      const statusSection = document.getElementById("status-section");
+      const jobIdEl = document.getElementById("job-id");
+      const jobStatusEl = document.getElementById("job-status");
+      const jobDetailsEl = document.getElementById("job-details");
+      const successEl = document.getElementById("job-success");
+      const errorEl = document.getElementById("job-error");
+      const statusIndicator = document.getElementById("status-indicator");
+      const submitBtn = document.getElementById("submit-btn");
+      const healthIndicator = document.getElementById("health-indicator");
+
+      let pollIntervalId = null;
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        successEl.hidden = true;
+        errorEl.hidden = true;
+        statusIndicator.textContent = "";
+
+        let parsedParams;
+        try {
+          parsedParams = JSON.parse(inputsField.value);
+        } catch (err) {
+          errorEl.textContent = "Input params must be valid JSON.";
+          errorEl.hidden = false;
+          return;
+        }
+
+        const apiKey = apiKeyInput.value.trim();
+        if (!apiKey) {
+          errorEl.textContent = "API key is required.";
+          errorEl.hidden = false;
+          return;
+        }
+
+        try {
+          submitBtn.disabled = true;
+          const response = await fetch(`${API_BASE_URL}/jobs`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-api-key": apiKey,
+            },
+            body: JSON.stringify({ input_params: parsedParams }),
+          });
+
+          if (!response.ok) {
+            const payload = await response.json().catch(() => ({}));
+            if (response.status === 401) {
+              throw new Error("Invalid API key (401).");
+            }
+            throw new Error(payload.detail || "Failed to create job");
+          }
+
+          const job = await response.json();
+          showJob(job);
+          startPolling(job.id, apiKey);
+        } catch (err) {
+          errorEl.textContent =
+            err instanceof Error ? err.message : "Unknown error";
+          errorEl.hidden = false;
+          console.error(err);
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+
+      function showJob(job) {
+        statusSection.hidden = false;
+        jobIdEl.textContent = job.id;
+        jobStatusEl.textContent = job.status;
+        jobDetailsEl.textContent = JSON.stringify(job, null, 2);
+      }
+
+      async function pollJob(jobId, apiKey) {
+        try {
+          const response = await fetch(`${API_BASE_URL}/jobs/${jobId}`, {
+            headers: { "x-api-key": apiKey },
+          });
+          if (!response.ok) {
+            if (response.status === 401) {
+              throw new Error("Invalid API key while polling (401).");
+            }
+            throw new Error("Failed to fetch job status");
+          }
+          const job = await response.json();
+          showJob(job);
+
+          if (job.status === "completed") {
+            successEl.textContent = "Job completed!";
+            successEl.hidden = false;
+            statusIndicator.textContent = "✅";
+            stopPolling();
+          } else if (job.status === "failed") {
+            errorEl.textContent = job.error_message || "Job failed";
+            errorEl.hidden = false;
+            statusIndicator.textContent = "⚠️";
+            stopPolling();
+          } else {
+            statusIndicator.textContent = "⏳";
+          }
+        } catch (err) {
+          errorEl.textContent =
+            err instanceof Error ? err.message : "Polling error";
+          errorEl.hidden = false;
+          stopPolling();
+        }
+      }
+
+      function startPolling(jobId, apiKey) {
+        if (pollIntervalId) {
+          clearInterval(pollIntervalId);
+        }
+        pollIntervalId = setInterval(() => pollJob(jobId, apiKey), 3000);
+        pollJob(jobId, apiKey);
+      }
+
+      function stopPolling() {
+        if (pollIntervalId) {
+          clearInterval(pollIntervalId);
+          pollIntervalId = null;
+        }
+      }
+
+      async function checkHealth() {
+        try {
+          const response = await fetch(`${API_BASE_URL}/healthz`);
+          if (!response.ok) {
+            throw new Error("Health check failed");
+          }
+          healthIndicator.textContent = "Backend status: OK";
+        } catch (err) {
+          healthIndicator.textContent =
+            "Backend status: UNAVAILABLE (check server and API_BASE_URL)";
+        }
+      }
+
+      checkHealth();
+    </script>
+  </body>
+</html>
+
