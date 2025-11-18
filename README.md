@@ -74,7 +74,7 @@ Both the simulated background worker and the webhook use the same service functi
 1. Create and activate a virtualenv.
 2. Install dependencies:
    ```bash
-   pip install fastapi uvicorn[standard] sqlalchemy aiosqlite pydantic-settings
+   pip install fastapi uvicorn sqlalchemy aiosqlite pydantic-settings
    ```
 3. Run the API:
    ```bash
