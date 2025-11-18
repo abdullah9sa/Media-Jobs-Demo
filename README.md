@@ -123,16 +123,24 @@ curl -X POST http://localhost:8000/jobs/webhook \
 - **Security headers**: Client endpoints require `x-api-key`, webhook requires `x-provider-token`. Missing/invalid headers return `401`.
 - **Simulated provider**: When a job is created, a background task randomly completes or fails it after a short delay. You can still call the webhook manually to override.
 
-## Testing (approach)
+## Testing
 
-For brevity, full tests are not included, but the structure is test-friendly:
+Complete endpoint coverage lives under `tests/` and uses `pytest`, `pytest-asyncio`, and `httpx.AsyncClient` against the real FastAPI app. The suite boots the ASGI app in-process, points it at an isolated SQLite database, and stubs the background job simulator to keep assertions deterministic.
 
-- Use `httpx.AsyncClient` with `pytest-asyncio` to test the FastAPI app.
-- Focused tests for:
-  - Creating a job and verifying the initial `running` state.
-  - Polling a job until it reaches `completed`/`failed` via the simulator.
-  - Webhook calls that complete/fail jobs, including invalid transitions (expecting `409`).
-  - Auth failures for missing/invalid `x-api-key` and `x-provider-token`.
+### Run the tests
+
+```bash
+pip install -r requirements.txt
+pytest
+```
+
+By default the tests rely on the `.env` fallbacks defined in `tests/conftest.py`, so no extra configuration is necessary. The suite verifies:
+
+- Root/frontend pages (`/` and `/webhook-tester`)
+- `GET /healthz`
+- Authenticated job creation and retrieval (`POST /jobs`, `GET /jobs/{id}`)
+- Webhook behavior, including success, auth failures, and conflict scenarios (`POST /jobs/webhook`)
+
 
 ## If this were production
 
